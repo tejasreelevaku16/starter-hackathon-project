@@ -1,0 +1,46 @@
+/*
+ * Theme design tokens (CSS Custom Properties)
+ * Dark navy / charcoal SOC palette with green and cyan accents.
+ */
+:root {
+  /* Background layers */
+  --bg-app: #080e1a;
+  --bg-sidebar: #0c1424;
+  --bg-surface: #111b2e;
+  --bg-surface-elevated: #16233b;
+  --bg-hover: #1b2b47;
+  --bg-input: #0a111f;
+
+  /* Borders */
+  --border-subtle: #1f304d;
+  --border-strong: #2c4369;
+
+  /* Text */
+  --text-primary: #e6edf7;
+  --text-secondary: #9fb0c7;
+  --text-muted: #6f829c;
+
+  /* Brand accents: Cyan & Green */
+  --accent-cyan: #22d3ee;
+  --accent-cyan-soft: rgba(34, 211, 238, 0.12);
+  --accent-green: #10b981;
+  --accent-green-soft: rgba(16, 185, 129, 0.14);
+
+  /* Semantic / Severity colors */
+  --color-critical: #f87171;
+  --color-critical-bg: rgba(248, 113, 113, 0.14);
+  --color-high: #fb923c;
+  --color-high-bg: rgba(251, 146, 60, 0.14);
+  --color-medium: #facc15;
+  --color-medium-bg: rgba(250, 204, 21, 0.14);
+  --color-low: #38bdf8;
+  --color-low-bg: rgba(56, 189, 248, 0.14);
+
+  /* Typography & layout */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
+  --sidebar-width: 250px;
+  --navbar-height: 64px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+}
