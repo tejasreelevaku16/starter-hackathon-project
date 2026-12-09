@@ -2,13 +2,37 @@ import React from "react";
 import SeverityBadge from "./SeverityBadge.jsx";
 import StatusBadge from "./StatusBadge.jsx";
 
-export default function IncidentCard({ incident, isSelected, onOpen }) {
+export default function IncidentCard({
+  incident,
+  isSelected,
+  onOpen,
+  isSynthetic = false,
+}) {
+  function handleKeyDown(e) {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onOpen(incident);
+    }
+  }
+
   return (
-    <article className={`incident-card ${isSelected ? "selected" : ""}`}>
+    <article
+      className={`incident-card clickable-card ${isSelected ? "selected" : ""}`}
+      onClick={() => onOpen(incident)}
+      onKeyDown={handleKeyDown}
+      tabIndex={0}
+      role="button"
+      aria-pressed={isSelected}
+    >
       <div className="incident-card-top">
-        <span className="mono" style={{ color: "var(--accent-cyan)" }}>
-          {incident.id}
-        </span>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <span className="mono" style={{ color: "var(--accent-cyan)" }}>
+            {incident.id}
+          </span>
+          {isSynthetic && (
+            <span className="demo-tag">Demo</span>
+          )}
+        </div>
         <SeverityBadge severity={incident.severity} />
       </div>
 
@@ -24,9 +48,12 @@ export default function IncidentCard({ incident, isSelected, onOpen }) {
         <button
           type="button"
           className="btn btn-sm btn-primary"
-          onClick={() => onOpen(incident)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen(incident);
+          }}
         >
-          {isSelected ? "Opened" : "Open Incident"}
+          {isSelected ? "Viewing" : "Open Incident"}
         </button>
       </div>
     </article>

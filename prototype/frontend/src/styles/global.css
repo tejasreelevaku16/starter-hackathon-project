@@ -18,7 +18,8 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
   font-family: inherit;
   font-size: inherit;
 }
@@ -137,6 +138,24 @@ pre,
   display: none;
 }
 
+.sidebar-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sidebar-close-btn {
+  display: none;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
 /* ---------- Navbar ---------- */
 .navbar {
   height: var(--navbar-height);
@@ -251,8 +270,14 @@ pre,
   font-size: 12px;
 }
 
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .input,
-.select {
+.select,
+.textarea {
   background-color: var(--bg-input);
   color: var(--text-primary);
   border: 1px solid var(--border-strong);
@@ -261,8 +286,15 @@ pre,
   outline: none;
 }
 
+.textarea {
+  width: 100%;
+  resize: vertical;
+  line-height: 1.45;
+}
+
 .input:focus,
-.select:focus {
+.select:focus,
+.textarea:focus {
   border-color: var(--accent-cyan);
 }
 
@@ -272,6 +304,7 @@ pre,
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: 18px;
+  min-width: 0;
 }
 
 .card-header {
@@ -656,19 +689,311 @@ pre,
   background-color: rgba(248, 113, 113, 0.1);
 }
 
+/* ---------- Interactive Rows, Cards, Empty States & Tags ---------- */
+.clickable-row {
+  cursor: pointer;
+}
+
+.clickable-row:focus-visible,
+.clickable-card:focus-visible,
+.journey-node:focus-visible,
+.journey-selector-card:focus-visible,
+.deception-category-card:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+.clickable-card {
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.clickable-card:hover {
+  border-color: var(--border-strong);
+  background-color: var(--bg-surface-elevated);
+}
+
+.demo-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  background-color: var(--color-medium-bg);
+  color: var(--color-medium);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+}
+
+.detail-panel {
+  border-top: 2px solid var(--accent-cyan);
+}
+
+.empty-state {
+  padding: 24px 16px;
+  text-align: center;
+  background-color: var(--bg-input);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.hash-full {
+  word-break: break-all;
+  line-height: 1.5;
+}
+
+/* ---------- Incident Analyst Notes ---------- */
+.notes-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.note-entry {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent-cyan);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+.note-entry-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.note-entry-text {
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+/* ---------- Interactive Credential Journey Flow ---------- */
+.journey-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.journey-selector-card {
+  text-align: left;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.journey-selector-card:hover {
+  border-color: var(--border-strong);
+  background-color: var(--bg-surface-elevated);
+}
+
+.journey-selector-card.active {
+  border-color: var(--accent-cyan);
+  background-color: var(--accent-cyan-soft);
+}
+
+.journey-selector-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.journey-selector-title {
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.journey-selector-meta {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.journey-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.journey-flow {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 6px 2px 10px;
+}
+
+.journey-node {
+  flex: 1 0 185px;
+  min-width: 185px;
+  text-align: left;
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.journey-node.inferred {
+  border-style: dashed;
+  border-color: var(--color-medium);
+}
+
+.journey-node:hover {
+  background-color: var(--bg-hover);
+}
+
+.journey-node.selected {
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 0 2px var(--accent-cyan-soft);
+}
+
+.journey-node-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.journey-node-title {
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.journey-node-meta {
+  font-size: 11.5px;
+  color: var(--accent-green);
+}
+
+.journey-node-time {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.journey-node-resource {
+  font-size: 11px;
+  color: var(--text-secondary);
+  word-break: break-word;
+  margin-top: auto;
+}
+
+.journey-connector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 78px;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.journey-connector-line {
+  width: 100%;
+  height: 0;
+  border-top: 2px solid var(--accent-green);
+  position: relative;
+}
+
+.journey-connector.inferred .journey-connector-line {
+  border-top-style: dashed;
+  border-top-color: var(--color-medium);
+}
+
+.journey-connector-label {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* ---------- Deception Environment Summary Grid ---------- */
+.deception-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.deception-category-card {
+  text-align: left;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-top: 3px solid var(--accent-green);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.deception-category-card:hover {
+  background-color: var(--bg-surface-elevated);
+}
+
+.deception-category-card.active {
+  border-color: var(--accent-cyan);
+  border-top-color: var(--accent-cyan);
+  background-color: var(--accent-cyan-soft);
+}
+
+.deception-cat-label {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.deception-cat-count {
+  font-size: 24px;
+  font-weight: 700;
+  margin: 6px 0 2px;
+}
+
+.deception-cat-note {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
 /* ---------- Responsive Breakpoints ---------- */
 @media (max-width: 1024px) {
   .summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .deception-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .two-col-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 768px) {
-  .menu-toggle-btn {
+  .menu-toggle-btn,
+  .sidebar-close-btn {
     display: inline-flex;
   }
 
@@ -698,8 +1023,37 @@ pre,
     padding: 16px;
   }
 
-  .summary-grid {
-    grid-template-columns: 1fr;
+  .summary-grid,
+  .deception-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .journey-flow {
+    flex-direction: column;
+    overflow-x: visible;
+  }
+
+  .journey-node {
+    min-width: 0;
+    flex: none;
+  }
+
+  .journey-connector {
+    min-width: 0;
+    flex-direction: row;
+    padding: 4px 0;
+  }
+
+  .journey-connector-line {
+    width: 24px;
+    height: 18px;
+    border-top: none;
+    border-left: 2px solid var(--accent-green);
+  }
+
+  .journey-connector.inferred .journey-connector-line {
+    border-left-style: dashed;
+    border-left-color: var(--color-medium);
   }
 
   .navbar {

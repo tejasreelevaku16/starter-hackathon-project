@@ -5,7 +5,11 @@ import LoadingIndicator from "../components/LoadingIndicator.jsx";
 import ErrorMessage from "../components/ErrorMessage.jsx";
 import { getDashboardStats, getEvents } from "../services/api.js";
 
-export default function DashboardPage({ onNavigate, onSyntheticStatusChange }) {
+export default function DashboardPage({
+  onNavigate,
+  onSelectEventForDetail,
+  onSyntheticStatusChange,
+}) {
   const [stats, setStats] = useState(null);
   const [recentEvents, setRecentEvents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -104,7 +108,17 @@ export default function DashboardPage({ onNavigate, onSyntheticStatusChange }) {
             </button>
           </div>
 
-          <EventsTable events={recentEvents} compact />
+          <EventsTable
+            events={recentEvents}
+            compact
+            onSelectEvent={(eventItem) => {
+              if (onSelectEventForDetail) {
+                onSelectEventForDetail(eventItem.id);
+              } else {
+                onNavigate("events");
+              }
+            }}
+          />
         </section>
 
         <section className="card">

@@ -7,13 +7,22 @@ export default function EventsTable({
   selectedEventId,
   onSelectEvent,
   compact = false,
+  emptyMessage = "No security events match your current filters.",
 }) {
   if (!events || events.length === 0) {
     return (
       <p style={{ color: "var(--text-secondary)", margin: 0 }}>
-        No security events match your current filters.
+        {emptyMessage}
       </p>
     );
+  }
+
+  function handleRowKeyDown(e, eventItem) {
+    if (!onSelectEvent) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onSelectEvent(eventItem);
+    }
   }
 
   return (
@@ -34,10 +43,19 @@ export default function EventsTable({
         <tbody>
           {events.map((eventItem) => {
             const isSelected = selectedEventId === eventItem.id;
+            const clickable = Boolean(onSelectEvent);
             return (
               <tr
                 key={eventItem.id}
-                className={isSelected ? "selected-row" : ""}
+                className={`${isSelected ? "selected-row" : ""} ${
+                  clickable ? "clickable-row" : ""
+                }`.trim()}
+                onClick={clickable ? () => onSelectEvent(eventItem) : undefined}
+                onKeyDown={
+                  clickable ? (e) => handleRowKeyDown(e, eventItem) : undefined
+                }
+                tabIndex={clickable ? 0 : undefined}
+                aria-selected={clickable ? isSelected : undefined}
               >
                 <td className="mono">{eventItem.id}</td>
                 <td>{eventItem.type}</td>
@@ -55,7 +73,10 @@ export default function EventsTable({
                     <button
                       type="button"
                       className="btn btn-sm btn-primary"
-                      onClick={() => onSelectEvent(eventItem)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectEvent(eventItem);
+                      }}
                     >
                       {isSelected ? "Viewing" : "Details"}
                     </button>
