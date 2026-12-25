@@ -41,21 +41,70 @@ def _hydrate_incident(
     incident["journey_id"] = journey_id
     incident["decoy_credential_id"] = credential_id
 
+    detection_row = connection.execute(
+        """
+        SELECT rule_id, base_rule_id
+        FROM event_detections
+        WHERE event_id = ?
+        """,
+        (incident["event_id"],),
+    ).fetchone()
+    incident["rule_id"] = detection_row["rule_id"] if detection_row else None
+    incident["base_rule_id"] = detection_row["base_rule_id"] if detection_row else None
+
     if journey_id:
         timeline_rows = connection.execute(
             """
-            SELECT * FROM security_events
-            WHERE journey_id = ?
-            ORDER BY occurred_at ASC, id ASC
+            SELECT
+                e.*,
+                d.rule_id AS rule_id,
+                d.base_rule_id AS base_rule_id,
+                d.repeated_activity AS repeated_activity,
+                d.repeat_dimension AS repeat_dimension,
+                d.repeat_count AS repeat_count,
+                d.window_minutes AS detection_window_minutes
+            FROM security_events e
+            LEFT JOIN event_detections d ON d.event_id = e.id
+            WHERE e.journey_id = ?
+            ORDER BY e.occurred_at ASC, e.id ASC
             """,
             (journey_id,),
         ).fetchall()
     elif primary_event is not None:
-        timeline_rows = [primary_event]
+        single_row = connection.execute(
+            """
+            SELECT
+                e.*,
+                d.rule_id AS rule_id,
+                d.base_rule_id AS base_rule_id,
+                d.repeated_activity AS repeated_activity,
+                d.repeat_dimension AS repeat_dimension,
+                d.repeat_count AS repeat_count,
+                d.window_minutes AS detection_window_minutes
+            FROM security_events e
+            LEFT JOIN event_detections d ON d.event_id = e.id
+            WHERE e.id = ?
+            """,
+            (incident["event_id"],),
+        ).fetchone()
+        timeline_rows = [single_row] if single_row else []
     else:
         timeline_rows = []
 
     incident["related_event_ids"] = [r["id"] for r in timeline_rows]
+    if incident["related_event_ids"]:
+        placeholders = ",".join("?" for _ in incident["related_event_ids"])
+        rel_inc_rows = connection.execute(
+            f"""
+            SELECT id FROM incidents
+            WHERE event_id IN ({placeholders})
+            ORDER BY id ASC
+            """,
+            incident["related_event_ids"],
+        ).fetchall()
+        incident["related_incident_ids"] = [r["id"] for r in rel_inc_rows]
+    else:
+        incident["related_incident_ids"] = [incident["id"]]
 
     note_rows = connection.execute(
         """
@@ -82,7 +131,10 @@ def _hydrate_incident(
     ]
 
     if include_timeline:
-        incident["timeline"] = [dict(r) for r in timeline_rows]
+        incident["timeline"] = [
+            {**dict(r), "repeated_activity": bool(r["repeated_activity"] or False)}
+            for r in timeline_rows
+        ]
         if timeline_rows:
             latest_id = timeline_rows[-1]["id"]
             incident["evidence_verification"] = verify_chain_through(

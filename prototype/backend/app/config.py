@@ -16,6 +16,20 @@ class Settings:
     app_name: str
     database_path: Path
     cors_origins: tuple[str, ...]
+    repeated_activity_window_minutes: int = 60
+    repeated_activity_threshold: int = 3
+    actor_correlation_window_minutes: int = 60
+
+
+def _load_positive_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = int(raw.strip())
+    except ValueError:
+        return default
+    return value if value >= 1 else default
 
 
 def load_settings() -> Settings:
@@ -31,6 +45,15 @@ def load_settings() -> Settings:
         app_name=os.getenv("APP_NAME", "Trust Labyrinth API"),
         database_path=database_path,
         cors_origins=tuple(origin.strip() for origin in origins.split(",") if origin.strip()),
+        repeated_activity_window_minutes=_load_positive_int(
+            "REPEATED_ACTIVITY_WINDOW_MINUTES", 60
+        ),
+        repeated_activity_threshold=max(
+            _load_positive_int("REPEATED_ACTIVITY_THRESHOLD", 3), 2
+        ),
+        actor_correlation_window_minutes=_load_positive_int(
+            "ACTOR_CORRELATION_WINDOW_MINUTES", 60
+        ),
     )
 
 

@@ -85,6 +85,12 @@ class SecurityEventRead(BaseModel):
     detection_reason: str | None
     previous_hash: str | None
     integrity_hash: str
+    rule_id: str | None = None
+    base_rule_id: str | None = None
+    repeated_activity: bool = False
+    repeat_dimension: str | None = None
+    repeat_count: int | None = None
+    detection_window_minutes: int | None = None
 
 
 class IncidentNoteCreate(BaseModel):
@@ -153,8 +159,11 @@ class IncidentRead(BaseModel):
     status: str
     created_at: datetime
     related_event_ids: list[int] = Field(default_factory=list)
+    related_incident_ids: list[int] = Field(default_factory=list)
     decoy_credential_id: str | None = None
     journey_id: str | None = None
+    rule_id: str | None = None
+    base_rule_id: str | None = None
     notes: list[IncidentNoteRead] = Field(default_factory=list)
     containment_actions: list[ContainmentActionRead] = Field(default_factory=list)
 
@@ -208,10 +217,18 @@ class DecoyResourceRead(BaseModel):
     location: str
     classification: str
     active: bool
+    status: Literal["active", "inactive"]
     planted_at: datetime
     trigger_count: int = 0
     last_event_id: int | None = None
     bound_credential_ids: list[str] = Field(default_factory=list)
+
+
+class DecoyCategorySummaryRead(BaseModel):
+    category: str
+    total_count: int
+    active_count: int
+    inactive_count: int
 
 
 class CompanyResourceRead(BaseModel):
@@ -248,9 +265,12 @@ class JourneyRead(BaseModel):
     credential_id: str | None = None
     credentialLabel: str | None = None
     relatedIncidentId: str | None = None
+    related_incident_ids: list[str] = Field(default_factory=list)
+    actorLabel: str | None = None
     sourceIp: str | None = None
     observed_events: list[SecurityEventRead] = Field(default_factory=list)
     inferred_connections: list[dict[str, Any]] = Field(default_factory=list)
+    inferred_actor_correlations: list[dict[str, Any]] = Field(default_factory=list)
     steps: list[JourneyStepRead] = Field(default_factory=list)
     analyst_notice: str = (
         "Correlated journey steps distinguish directly observed telemetry from inferred links. "

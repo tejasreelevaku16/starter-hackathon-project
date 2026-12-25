@@ -145,6 +145,21 @@ def initialize_database() -> None:
                 created_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS event_detections (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_id INTEGER NOT NULL UNIQUE REFERENCES security_events(id),
+                rule_id TEXT NOT NULL,
+                base_rule_id TEXT NOT NULL,
+                repeated_activity INTEGER NOT NULL DEFAULT 0,
+                repeat_dimension TEXT,
+                repeat_count INTEGER NOT NULL DEFAULT 1,
+                window_minutes INTEGER,
+                severity TEXT NOT NULL,
+                confidence REAL NOT NULL,
+                reason TEXT,
+                created_at TEXT NOT NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_security_events_journey_id
                 ON security_events(journey_id);
             CREATE INDEX IF NOT EXISTS idx_security_events_credential_id
@@ -163,6 +178,10 @@ def initialize_database() -> None:
                 ON containment_actions(incident_id);
             CREATE INDEX IF NOT EXISTS idx_event_journey_links_journey_id
                 ON event_journey_links(journey_id);
+            CREATE INDEX IF NOT EXISTS idx_event_detections_rule_id
+                ON event_detections(rule_id);
+            CREATE INDEX IF NOT EXISTS idx_event_detections_base_rule_id
+                ON event_detections(base_rule_id);
             """
         )
         connection.executemany(

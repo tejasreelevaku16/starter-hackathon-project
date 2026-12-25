@@ -18,6 +18,7 @@ from app.routes.decoys import (
     create_decoy,
     patch_decoy_status,
     read_decoy,
+    read_decoy_categories,
     read_decoys,
 )
 from app.routes.environment import read_environment
@@ -164,6 +165,107 @@ def test_decoy_registry_register_and_toggle(isolated_db):
 
     with pytest.raises(HTTPException) as missing:
         read_decoy("decoy-missing-xyz")
+    assert missing.value.status_code == 404
+
+
+def test_stage1_deception_registry_categories_and_filtering(isolated_db):
+    all_decoys = read_decoys()
+    assert len(all_decoys) == 9
+
+    required_categories = {
+        "Decoy API Keys",
+        "Canary Files",
+        "Fake Admin Interfaces",
+        "Fake Database Credentials",
+        "Decoy Internal APIs",
+    }
+    present_categories = {item["category"] for item in all_decoys}
+    assert required_categories.issubset(present_categories)
+
+    # Every resource carries required synthetic metadata and backward-compatible fields.
+    for item in all_decoys:
+        assert item["id"]
+        assert item["name"]
+        assert item["category"]
+        assert item["description"]
+        assert item["location"]
+        assert item["planted_at"]
+        assert item["classification"] == "synthetic"
+        assert item["active"] is True
+        assert item["status"] == "active"
+
+    # Existing three decoy credentials remain intact on legacy /api/credentials.
+    credentials = read_credentials()
+    cred_ids = {c["id"] for c in credentials}
+    assert cred_ids == {
+        "decoy-api-credential-001",
+        "decoy-admin-credential-001",
+        "decoy-db-credential-001",
+    }
+
+    # decoy-db-credential-001 is explicitly categorized as Fake Database Credentials.
+    db_cred = read_decoy("decoy-db-credential-001")
+    assert db_cred["category"] == "Fake Database Credentials"
+    assert db_cred["resource_type"] == "decoy_db_credential"
+    assert db_cred["status"] == "active"
+
+    # Inspect one resource from each of the five required categories.
+    sample_ids = {
+        "Decoy API Keys": "decoy-api-credential-001",
+        "Canary Files": "canary-dev-config-001",
+        "Fake Admin Interfaces": "decoy-admin-portal-001",
+        "Fake Database Credentials": "decoy-db-credential-001",
+        "Decoy Internal APIs": "decoy-endpoint-billing-001",
+    }
+    for expected_category, decoy_id in sample_ids.items():
+        detail = read_decoy(decoy_id)
+        assert detail["id"] == decoy_id
+        assert detail["category"] == expected_category
+
+    # Category filtering: exact, case-insensitive, combined with active, and unknown.
+    db_filtered = read_decoys(category="Fake Database Credentials")
+    assert [d["id"] for d in db_filtered] == ["decoy-db-credential-001"]
+
+    canary_ci = read_decoys(category="canary files")
+    assert len(canary_ci) == 2
+    assert {d["id"] for d in canary_ci} == {
+        "canary-dev-config-001",
+        "canary-finance-keys-001",
+    }
+
+    assert read_decoys(category="Nonexistent Category") == []
+
+    # Parameterized SQL safety: injection-like string simply matches nothing.
+    assert read_decoys(category="' OR '1'='1") == []
+
+    # Category summary endpoint counts and status synchronization.
+    summaries = read_decoy_categories()
+    by_cat = {row["category"]: row for row in summaries}
+    assert required_categories.issubset(by_cat.keys())
+    assert by_cat["Decoy API Keys"]["total_count"] == 2
+    assert by_cat["Canary Files"]["total_count"] == 2
+    assert by_cat["Fake Admin Interfaces"]["total_count"] == 1
+    assert by_cat["Fake Database Credentials"]["total_count"] == 1
+    assert by_cat["Decoy Internal APIs"]["total_count"] == 2
+    assert sum(row["total_count"] for row in summaries) == 9
+
+    toggled = patch_decoy_status(
+        "decoy-db-credential-001", DecoyResourceStatusUpdate(active=False)
+    )
+    assert toggled["active"] is False
+    assert toggled["status"] == "inactive"
+    assert (
+        read_decoys(category="Fake Database Credentials", active=True) == []
+    )
+    inactive_db = read_decoys(category="Fake Database Credentials", active=False)
+    assert [d["id"] for d in inactive_db] == ["decoy-db-credential-001"]
+
+    updated_by_cat = {row["category"]: row for row in read_decoy_categories()}
+    assert updated_by_cat["Fake Database Credentials"]["active_count"] == 0
+    assert updated_by_cat["Fake Database Credentials"]["inactive_count"] == 1
+
+    with pytest.raises(HTTPException) as missing:
+        read_decoy("does-not-exist-stage1")
     assert missing.value.status_code == 404
 
 
@@ -467,6 +569,7 @@ def test_dashboard_stats_and_registered_routes(isolated_db):
         "/api/resources/{resource_id}",
         "/api/credentials",
         "/api/decoys",
+        "/api/decoys/categories",
         "/api/decoys/{decoy_id}",
         "/api/decoys/{decoy_id}/status",
         "/api/events",

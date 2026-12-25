@@ -24,6 +24,7 @@ class DuplicateDecoyResource(ValueError):
 def _hydrate_decoy_row(connection: Any, row: Any) -> dict[str, Any]:
     data = dict(row)
     data["active"] = bool(data["active"])
+    data["status"] = "active" if data["active"] else "inactive"
     stats = connection.execute(
         """
         SELECT COUNT(*) AS trigger_count, MAX(id) AS last_event_id
@@ -49,14 +50,18 @@ def _hydrate_decoy_row(connection: Any, row: Any) -> dict[str, Any]:
 
 def list_decoys(
     resource_type: str | None = None,
+    category: str | None = None,
     active: bool | None = None,
 ) -> list[dict[str, Any]]:
-    """List registered synthetic decoy resources with optional filters."""
+    """List registered synthetic decoy resources with optional parameterized filters."""
     clauses: list[str] = []
     params: list[Any] = []
     if resource_type is not None:
         clauses.append("resource_type = ?")
         params.append(resource_type)
+    if category is not None:
+        clauses.append("LOWER(category) = LOWER(?)")
+        params.append(category)
     if active is not None:
         clauses.append("active = ?")
         params.append(1 if active else 0)
@@ -73,6 +78,32 @@ def list_decoys(
             params,
         ).fetchall()
         return [_hydrate_decoy_row(connection, row) for row in rows]
+
+
+def list_decoy_categories() -> list[dict[str, Any]]:
+    """Return total, active, and inactive counts grouped by deception category."""
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT
+                category,
+                COUNT(*) AS total_count,
+                SUM(CASE WHEN active = 1 THEN 1 ELSE 0 END) AS active_count,
+                SUM(CASE WHEN active = 0 THEN 1 ELSE 0 END) AS inactive_count
+            FROM deception_resources
+            GROUP BY category
+            ORDER BY category ASC
+            """
+        ).fetchall()
+        return [
+            {
+                "category": row["category"],
+                "total_count": row["total_count"],
+                "active_count": row["active_count"] or 0,
+                "inactive_count": row["inactive_count"] or 0,
+            }
+            for row in rows
+        ]
 
 
 def get_decoy(decoy_id: str) -> dict[str, Any] | None:

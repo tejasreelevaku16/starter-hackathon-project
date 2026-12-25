@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from app.schemas import EventCreate, SecurityEventRead
 from app.services.events import (
     InactiveDecoyResource,
+    ResourceTypeMismatch,
     UnknownDecoyCredential,
     get_event,
     list_events,
@@ -25,6 +26,7 @@ def read_events(
     severity: Annotated[str | None, Query(max_length=20)] = None,
     journey_id: Annotated[str | None, Query(max_length=120)] = None,
     credential_id: Annotated[str | None, Query(max_length=120)] = None,
+    rule_id: Annotated[str | None, Query(max_length=120)] = None,
 ) -> list[dict]:
     return list_events(
         limit,
@@ -34,6 +36,7 @@ def read_events(
         severity=severity,
         journey_id=journey_id,
         credential_id=credential_id,
+        rule_id=rule_id,
     )
 
 
@@ -53,5 +56,10 @@ def read_event(event_id: int) -> dict:
 def create_event(event: EventCreate) -> dict:
     try:
         return record_event(event.model_dump())
-    except (UnknownDecoyCredential, InactiveDecoyResource, ValueError) as error:
+    except (
+        UnknownDecoyCredential,
+        InactiveDecoyResource,
+        ResourceTypeMismatch,
+        ValueError,
+    ) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
