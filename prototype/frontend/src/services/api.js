@@ -15,7 +15,7 @@ import {
 export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 
-const REQUEST_TIMEOUT_MS = 3500;
+const REQUEST_TIMEOUT_MS = 4000;
 
 export function getApiConfig() {
   return {
@@ -24,26 +24,44 @@ export function getApiConfig() {
   };
 }
 
+export function formatUtcTimestamp(ts) {
+  if (!ts || typeof ts !== "string") return "Unknown timestamp";
+  const match = ts.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})/);
+  if (match) return `${match[1]} ${match[2]} UTC`;
+  return ts;
+}
+
 function normalizeEventRecord(item) {
   if (!item || typeof item !== "object") {
     return item;
   }
 
   if ("type" in item && "targetResource" in item) {
-    return item;
+    return {
+      ...item,
+      ruleId: item.ruleId || item.ruleMatched || null,
+      actorLabel: item.actorLabel || null,
+    };
   }
 
   return {
     id: String(item.id),
     rawId: item.id,
     type: item.event_type || "Unknown",
-    sourceIp: item.actor_label || "Not provided by backend",
+    actorLabel: item.actor_label || null,
+    sourceIp: item.source_ip || "Not recorded",
     targetResource: item.resource_id || "Unknown resource",
     resourceType: item.resource_type || "Unknown",
     timestamp: item.occurred_at || "Unknown timestamp",
     severity: item.severity || "Low",
-    status: "Logged",
-    ruleMatched: item.detection_reason || "Not provided",
+    confidence: typeof item.confidence === "number" ? item.confidence : null,
+    status: item.rule_id ? "Alert Triggered" : "Logged",
+    ruleId: item.rule_id || null,
+    baseRuleId: item.base_rule_id || null,
+    repeatedActivity: Boolean(item.repeated_activity),
+    repeatDimension: item.repeat_dimension || null,
+    repeatCount: item.repeat_count ?? null,
+    ruleMatched: item.rule_id || item.detection_reason || "Not provided",
     credentialId: item.credential_id || null,
     journeyId: item.journey_id || null,
     previousHash: item.previous_hash || null,
@@ -60,21 +78,67 @@ function normalizeIncidentRecord(item) {
   }
 
   if ("detectionTime" in item && "relatedEventIds" in item) {
-    return item;
+    return {
+      ...item,
+      containmentActions: item.containmentActions || [],
+      timeline: item.timeline || [],
+    };
   }
+
+  const notes = Array.isArray(item.notes)
+    ? item.notes.map((n) => ({
+        id: String(n.id),
+        timestamp: n.created_at || "Unknown timestamp",
+        author: n.author || "SOC Analyst",
+        text: n.note || "",
+      }))
+    : [];
+
+  const containmentActions = Array.isArray(item.containment_actions)
+    ? item.containment_actions.map((a) => ({
+        id: String(a.id),
+        actionType: a.action_type,
+        targetId: a.target_id || null,
+        summary: a.summary || "",
+        simulated: Boolean(a.simulated),
+        performedAt: a.performed_at || "Unknown timestamp",
+      }))
+    : [];
+
+  const relatedEventIds = Array.isArray(item.related_event_ids)
+    ? item.related_event_ids.map((id) => `EVT-${id}`)
+    : item.event_id != null
+    ? [`EVT-${item.event_id}`]
+    : [];
+
+  const relatedIncidentIds = Array.isArray(item.related_incident_ids)
+    ? item.related_incident_ids.map((id) => `INC-${id}`)
+    : [];
+
+  const timeline = Array.isArray(item.timeline)
+    ? item.timeline.map(normalizeEventRecord)
+    : [];
 
   return {
     id: String(item.id),
     rawId: item.id,
     title: item.title || "Untitled Incident",
     severity: item.severity || "Medium",
+    confidence: typeof item.confidence === "number" ? item.confidence : null,
     detectionTime: item.created_at || "Unknown timestamp",
     status: item.status || "New",
-    relatedEventIds: item.event_id != null ? [String(item.event_id)] : [],
-    decoyCredentialId: "Not provided by backend",
+    relatedEventIds,
+    relatedIncidentIds,
+    journeyId: item.journey_id || null,
+    ruleId: item.rule_id || null,
+    baseRuleId: item.base_rule_id || null,
+    decoyCredentialId: item.decoy_credential_id || "None linked",
     summary: item.summary || "No summary returned by backend.",
-    analystNotes: "No analyst notes stored on backend.",
-    notesHistory: [],
+    analystNotes: notes[0]?.text || "",
+    notesHistory: notes,
+    containmentActions,
+    timeline,
+    evidenceVerification: item.evidence_verification || null,
   };
 }
 
@@ -128,13 +192,6 @@ function normalizeDecoyResourceRecord(item) {
   };
 }
 
-/*
- * Helper around fetch() that handles:
- * 1. Request timeouts (so the UI never hangs if backend is offline)
- * 2. Non-2xx HTTP status errors
- * 3. Empty or invalid JSON responses
- * 4. Network failures (backend unavailable -> clean fallback to demonstration data)
- */
 async function requestWithFallback(
   endpoint,
   fallbackData,
@@ -216,7 +273,7 @@ export async function checkBackendHealth() {
     if (!response.ok) {
       return {
         healthy: false,
-        statusText: `Backend responded with HTTP ${response.status}`,
+        statusText: `HTTP ${response.status}`,
       };
     }
 
@@ -228,7 +285,7 @@ export async function checkBackendHealth() {
     clearTimeout(timerId);
     return {
       healthy: false,
-      statusText: "Backend Offline (Demo Mode)",
+      statusText: "Backend Offline (Demo)",
     };
   }
 }
@@ -250,6 +307,65 @@ export function getEvents() {
   );
 }
 
+/**
+ * Send only allowlisted synthetic metadata to POST /api/events.
+ * Never accepts or transmits passwords or unexpected fields.
+ */
+export async function recordSecurityEvent(eventPayload) {
+  const safePayload = {
+    event_type: String(eventPayload.event_type || "").slice(0, 80),
+    resource_type: String(eventPayload.resource_type || "").slice(0, 80),
+    resource_id: String(eventPayload.resource_id || "").slice(0, 120),
+  };
+  if (eventPayload.credential_id) {
+    safePayload.credential_id = String(eventPayload.credential_id).slice(0, 120);
+  }
+  if (eventPayload.journey_id) {
+    safePayload.journey_id = String(eventPayload.journey_id).slice(0, 120);
+  }
+  if (eventPayload.actor_label) {
+    safePayload.actor_label = String(eventPayload.actor_label).slice(0, 80);
+  }
+
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/events`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(safePayload),
+      signal: controller.signal,
+    });
+    clearTimeout(timerId);
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        status: response.status,
+        data: null,
+      };
+    }
+
+    const data = await response.json();
+    return {
+      ok: true,
+      status: response.status,
+      data: normalizeEventRecord(data),
+    };
+  } catch {
+    clearTimeout(timerId);
+    return {
+      ok: false,
+      status: 0,
+      data: null,
+    };
+  }
+}
+
 export function getIncidents() {
   return requestWithFallback(
     "/api/incidents",
@@ -257,6 +373,28 @@ export function getIncidents() {
     "incidents",
     (list) => (Array.isArray(list) ? list.map(normalizeIncidentRecord) : [])
   );
+}
+
+export async function getIncidentDetail(incidentId) {
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/incidents/${encodeURIComponent(incidentId)}`,
+      {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      }
+    );
+    clearTimeout(timerId);
+    if (!response.ok) return { ok: false, data: null };
+    const parsed = await response.json();
+    return { ok: true, data: normalizeIncidentRecord(parsed) };
+  } catch {
+    clearTimeout(timerId);
+    return { ok: false, data: null };
+  }
 }
 
 export async function updateIncidentStatus(incidentId, nextStatus, analystNote = null) {
@@ -285,31 +423,164 @@ export async function updateIncidentStatus(incidentId, nextStatus, analystNote =
     clearTimeout(timerId);
 
     if (!response.ok) {
+      let detail = `HTTP ${response.status}`;
+      try {
+        const errBody = await response.json();
+        if (errBody?.detail) detail = `${detail}: ${errBody.detail}`;
+      } catch {
+        // Ignore parse error.
+      }
       return {
         persistedToBackend: false,
-        isSynthetic: true,
-        status: nextStatus,
-        message: `Backend endpoint returned HTTP ${response.status}; update applied in local demonstration state only.`,
+        backendAvailable: true,
+        isSynthetic: false,
+        status: null,
+        message: `Backend rejected status update (${detail}). Status was not saved.`,
       };
     }
 
     const updated = await response.json();
     return {
       persistedToBackend: true,
+      backendAvailable: true,
       isSynthetic: false,
       data: normalizeIncidentRecord(updated),
       status: updated.status || nextStatus,
-      message: "Incident status persisted to backend.",
+      message: "Incident status persisted to SQLite backend.",
     };
   } catch {
     clearTimeout(timerId);
     return {
       persistedToBackend: false,
+      backendAvailable: false,
       isSynthetic: true,
       status: nextStatus,
       message:
-        "Backend update endpoint is unavailable; status update applied in local demonstration state only.",
+        "Backend unreachable; status update applied in local demonstration state only.",
     };
+  }
+}
+
+export async function addIncidentNote(incidentId, noteText, author = "SOC Analyst") {
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/incidents/${encodeURIComponent(incidentId)}/notes`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ note: noteText.trim(), author }),
+        signal: controller.signal,
+      }
+    );
+    clearTimeout(timerId);
+    if (!response.ok) {
+      return {
+        persistedToBackend: false,
+        message: `Backend returned HTTP ${response.status} while saving note.`,
+      };
+    }
+    const created = await response.json();
+    return {
+      persistedToBackend: true,
+      data: {
+        id: String(created.id),
+        timestamp: created.created_at,
+        author: created.author,
+        text: created.note,
+      },
+      message: "Analyst note saved to backend.",
+    };
+  } catch {
+    clearTimeout(timerId);
+    return {
+      persistedToBackend: false,
+      message: "Backend offline; note added to local session only.",
+    };
+  }
+}
+
+export async function triggerContainmentAction(
+  incidentId,
+  actionType,
+  targetId = null,
+  summary = null
+) {
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const body = { action_type: actionType };
+    if (targetId && targetId.trim()) body.target_id = targetId.trim();
+    if (summary && summary.trim()) body.summary = summary.trim();
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/incidents/${encodeURIComponent(incidentId)}/containment`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      }
+    );
+    clearTimeout(timerId);
+    if (!response.ok) {
+      let detail = `HTTP ${response.status}`;
+      try {
+        const err = await response.json();
+        if (err?.detail) detail = `${detail}: ${err.detail}`;
+      } catch {
+        // ignore
+      }
+      return { ok: false, message: `Containment action failed (${detail}).` };
+    }
+    const a = await response.json();
+    return {
+      ok: true,
+      data: {
+        id: String(a.id),
+        actionType: a.action_type,
+        targetId: a.target_id || null,
+        summary: a.summary,
+        simulated: Boolean(a.simulated),
+        performedAt: a.performed_at,
+      },
+      message: "Simulated containment action recorded on local backend.",
+    };
+  } catch {
+    clearTimeout(timerId);
+    return { ok: false, message: "Backend offline; simulated containment requires a live backend." };
+  }
+}
+
+export async function exportIncidentReport(incidentId) {
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/incidents/${encodeURIComponent(incidentId)}/export`,
+      {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      }
+    );
+    clearTimeout(timerId);
+    if (!response.ok) {
+      return { ok: false, data: null, message: `Export failed (HTTP ${response.status}).` };
+    }
+    const data = await response.json();
+    return { ok: true, data, message: "Incident report exported." };
+  } catch {
+    clearTimeout(timerId);
+    return { ok: false, data: null, message: "Backend offline; cannot export live report." };
   }
 }
 
@@ -337,6 +608,25 @@ export function getEvidenceResults() {
     SYNTHETIC_EVIDENCE_RECORDS,
     "evidence verification results"
   );
+}
+
+export async function getEvidenceManifest(incidentId = null) {
+  const query = incidentId ? `?incident_id=${encodeURIComponent(incidentId)}` : "";
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/evidence/manifest${query}`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    clearTimeout(timerId);
+    if (!response.ok) return { ok: false, data: null };
+    return { ok: true, data: await response.json() };
+  } catch {
+    clearTimeout(timerId);
+    return { ok: false, data: null };
+  }
 }
 
 export async function verifyEvidenceRecord(evidenceId) {
@@ -388,4 +678,42 @@ export function getDeceptionResources() {
     "deception environment resources",
     (list) => (Array.isArray(list) ? list.map(normalizeDecoyResourceRecord) : [])
   );
+}
+
+export async function updateDecoyStatus(decoyId, active) {
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/decoys/${encodeURIComponent(decoyId)}/status`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ active: Boolean(active) }),
+        signal: controller.signal,
+      }
+    );
+    clearTimeout(timerId);
+    if (!response.ok) {
+      return {
+        ok: false,
+        message: `Failed to update decoy status (HTTP ${response.status}).`,
+      };
+    }
+    const updated = await response.json();
+    return {
+      ok: true,
+      data: normalizeDecoyResourceRecord(updated),
+      message: `Decoy '${decoyId}' set to ${updated.active ? "Active" : "Inactive"}.`,
+    };
+  } catch {
+    clearTimeout(timerId);
+    return {
+      ok: false,
+      message: "Backend offline; decoy status cannot be toggled in demo mode.",
+    };
+  }
 }

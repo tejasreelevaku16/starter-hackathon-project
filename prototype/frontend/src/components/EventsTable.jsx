@@ -1,6 +1,7 @@
 import React from "react";
 import SeverityBadge from "./SeverityBadge.jsx";
 import StatusBadge from "./StatusBadge.jsx";
+import { formatUtcTimestamp } from "../services/api.js";
 
 export default function EventsTable({
   events,
@@ -32,8 +33,9 @@ export default function EventsTable({
           <tr>
             <th>Event ID</th>
             <th>Event Type</th>
-            {!compact && <th>Source IP</th>}
+            {!compact && <th>Actor / Session</th>}
             <th>Target Resource</th>
+            {!compact && <th>Rule Matched</th>}
             <th>Timestamp</th>
             <th>Severity</th>
             <th>Status</th>
@@ -44,6 +46,11 @@ export default function EventsTable({
           {events.map((eventItem) => {
             const isSelected = selectedEventId === eventItem.id;
             const clickable = Boolean(onSelectEvent);
+            const actorDisplay =
+              eventItem.actorLabel ||
+              (eventItem.sourceIp && eventItem.sourceIp !== "Not recorded"
+                ? eventItem.sourceIp
+                : "Not provided");
             return (
               <tr
                 key={eventItem.id}
@@ -57,28 +64,61 @@ export default function EventsTable({
                 tabIndex={clickable ? 0 : undefined}
                 aria-selected={clickable ? isSelected : undefined}
               >
-                <td className="mono">{eventItem.id}</td>
-                <td>{eventItem.type}</td>
-                {!compact && <td className="mono">{eventItem.sourceIp}</td>}
-                <td className="mono">{eventItem.targetResource}</td>
-                <td>{eventItem.timestamp}</td>
-                <td>
+                <td className="mono cell-nowrap">
+                  {String(eventItem.id).startsWith("EVT-")
+                    ? eventItem.id
+                    : `EVT-${eventItem.id}`}
+                </td>
+                <td className="cell-nowrap" style={{ fontWeight: 500 }}>
+                  {eventItem.type}
+                </td>
+                {!compact && (
+                  <td className="mono cell-nowrap" style={{ color: "var(--text-secondary)" }}>
+                    {actorDisplay}
+                  </td>
+                )}
+                <td
+                  className="mono cell-ellipsis"
+                  title={eventItem.targetResource}
+                >
+                  {eventItem.targetResource}
+                </td>
+                {!compact && (
+                  <td className="cell-nowrap">
+                    {eventItem.ruleId ? (
+                      <span className="rule-pill">{eventItem.ruleId}</span>
+                    ) : (
+                      <span style={{ color: "var(--text-muted)", fontSize: "11.5px" }}>
+                        Legacy / None
+                      </span>
+                    )}
+                  </td>
+                )}
+                <td
+                  className="mono cell-nowrap"
+                  style={{ color: "var(--text-muted)", fontSize: "11.5px" }}
+                >
+                  {formatUtcTimestamp(eventItem.timestamp)}
+                </td>
+                <td className="cell-nowrap">
                   <SeverityBadge severity={eventItem.severity} />
                 </td>
-                <td>
+                <td className="cell-nowrap">
                   <StatusBadge status={eventItem.status} />
                 </td>
                 {onSelectEvent && (
-                  <td>
+                  <td className="cell-nowrap">
                     <button
                       type="button"
-                      className="btn btn-sm btn-primary"
+                      className={`btn btn-sm ${
+                        isSelected ? "btn-primary" : "btn-ghost"
+                      }`}
                       onClick={(e) => {
                         e.stopPropagation();
                         onSelectEvent(eventItem);
                       }}
                     >
-                      {isSelected ? "Viewing" : "Details"}
+                      {isSelected ? "Viewing" : "Inspect"}
                     </button>
                   </td>
                 )}

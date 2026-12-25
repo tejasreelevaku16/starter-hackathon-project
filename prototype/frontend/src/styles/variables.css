@@ -1,46 +1,74 @@
 /*
- * Theme design tokens (CSS Custom Properties)
- * Dark navy / charcoal SOC palette with green and cyan accents.
+ * Trust Labyrinth — Obsidian Vault Design Tokens
+ * Refined dark graphite SOC palette with restrained semantic accents.
  */
 :root {
-  /* Background layers */
-  --bg-app: #080e1a;
-  --bg-sidebar: #0c1424;
-  --bg-surface: #111b2e;
-  --bg-surface-elevated: #16233b;
-  --bg-hover: #1b2b47;
-  --bg-input: #0a111f;
+  /* Layered graphite / obsidian backgrounds */
+  --bg-app: #080b10;
+  --bg-sidebar: #0b0f15;
+  --bg-surface: #10151d;
+  --bg-surface-elevated: #151c26;
+  --bg-hover: #1b2432;
+  --bg-input: #0a0e14;
+  --bg-code: #070a0e;
 
-  /* Borders */
-  --border-subtle: #1f304d;
-  --border-strong: #2c4369;
+  /* Hairline borders */
+  --border-subtle: rgba(148, 163, 184, 0.11);
+  --border-strong: rgba(148, 163, 184, 0.22);
+  --border-focus: rgba(96, 165, 250, 0.55);
 
-  /* Text */
-  --text-primary: #e6edf7;
-  --text-secondary: #9fb0c7;
-  --text-muted: #6f829c;
+  /* Text hierarchy */
+  --text-primary: #edf2f7;
+  --text-secondary: #a1b0c4;
+  --text-muted: #6c7c93;
 
-  /* Brand accents: Cyan & Green */
-  --accent-cyan: #22d3ee;
-  --accent-cyan-soft: rgba(34, 211, 238, 0.12);
+  /* Semantic accents */
+  --accent-emerald: #10b981;
   --accent-green: #10b981;
-  --accent-green-soft: rgba(16, 185, 129, 0.14);
+  --accent-emerald-soft: rgba(16, 185, 129, 0.12);
+  --accent-green-soft: rgba(16, 185, 129, 0.12);
+  --accent-emerald-border: rgba(16, 185, 129, 0.30);
 
-  /* Semantic / Severity colors */
-  --color-critical: #f87171;
-  --color-critical-bg: rgba(248, 113, 113, 0.14);
-  --color-high: #fb923c;
-  --color-high-bg: rgba(251, 146, 60, 0.14);
-  --color-medium: #facc15;
-  --color-medium-bg: rgba(250, 204, 21, 0.14);
-  --color-low: #38bdf8;
-  --color-low-bg: rgba(56, 189, 248, 0.14);
+  --accent-blue: #60a5fa;
+  --accent-cyan: #60a5fa;
+  --accent-blue-soft: rgba(96, 165, 250, 0.12);
+  --accent-cyan-soft: rgba(96, 165, 250, 0.12);
+  --accent-blue-border: rgba(96, 165, 250, 0.32);
 
-  /* Typography & layout */
+  /* Severity & status semantics */
+  --color-critical: #ef4444;
+  --color-critical-bg: rgba(239, 68, 68, 0.13);
+  --color-critical-border: rgba(239, 68, 68, 0.32);
+
+  --color-high: #f59e0b;
+  --color-high-bg: rgba(245, 158, 11, 0.13);
+  --color-high-border: rgba(245, 158, 11, 0.32);
+
+  --color-medium: #eab308;
+  --color-medium-bg: rgba(234, 179, 8, 0.12);
+  --color-medium-border: rgba(234, 179, 8, 0.30);
+
+  --color-low: #60a5fa;
+  --color-low-bg: rgba(96, 165, 250, 0.12);
+  --color-low-border: rgba(96, 165, 250, 0.30);
+
+  /* Elevation & subtle glow */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.38);
+  --glow-emerald: 0 0 0 1px rgba(16, 185, 129, 0.22), 0 0 18px rgba(16, 185, 129, 0.08);
+  --glow-blue: 0 0 0 1px rgba(96, 165, 250, 0.25), 0 0 16px rgba(96, 165, 250, 0.08);
+
+  /* Typography & geometry */
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
-  --sidebar-width: 250px;
-  --navbar-height: 64px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  --sidebar-width: 256px;
+  --sidebar-collapsed-width: 72px;
+  --navbar-height: 62px;
+  --radius-xs: 4px;
+  --radius-sm: 7px;
+  --radius-md: 11px;
+  --radius-lg: 14px;
+  --transition-fast: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --transition-med: 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }

@@ -1,9 +1,9 @@
 import React from "react";
 
-export default function LoadingIndicator({ message = "Loading data..." }) {
+export default function LoadingIndicator({ message = "Loading..." }) {
   return (
-    <div className="loading-box" role="status" aria-live="polite">
-      <span>[Loading]</span>
+    <div className="loading-state" role="status" aria-live="polite">
+      <span className="spinner" aria-hidden="true" />
       <span>{message}</span>
     </div>
   );

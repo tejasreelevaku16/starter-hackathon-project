@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import EventsTable from "../components/EventsTable.jsx";
 import SeverityBadge from "../components/SeverityBadge.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import LoadingIndicator from "../components/LoadingIndicator.jsx";
 import ErrorMessage from "../components/ErrorMessage.jsx";
-import { getEvents } from "../services/api.js";
+import { IconRefresh, IconSearch } from "../components/Icons.jsx";
+import { formatUtcTimestamp, getEvents } from "../services/api.js";
 
 const SEVERITY_OPTIONS = ["All", "Critical", "High", "Medium", "Low"];
 
@@ -17,10 +18,12 @@ export default function EventsPage({
   const [searchTerm, setSearchTerm] = useState("");
   const [severityFilter, setSeverityFilter] = useState("All");
   const [eventTypeFilter, setEventTypeFilter] = useState("All");
+  const [ruleFilter, setRuleFilter] = useState("All");
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [isSynthetic, setIsSynthetic] = useState(false);
+  const detailRef = useRef(null);
 
   async function loadEvents() {
     setLoading(true);
@@ -34,9 +37,7 @@ export default function EventsPage({
     if (initialSelectedEventId) {
       const matched = list.find((item) => item.id === initialSelectedEventId);
       setSelectedEvent(matched || list[0] || null);
-      if (onClearInitialSelection) {
-        onClearInitialSelection();
-      }
+      if (onClearInitialSelection) onClearInitialSelection();
     } else {
       setSelectedEvent((prev) => {
         if (prev) {
@@ -46,7 +47,6 @@ export default function EventsPage({
         return list[0] || null;
       });
     }
-
     setLoading(false);
   }
 
@@ -57,12 +57,8 @@ export default function EventsPage({
   useEffect(() => {
     if (initialSelectedEventId && events.length > 0) {
       const matched = events.find((item) => item.id === initialSelectedEventId);
-      if (matched) {
-        setSelectedEvent(matched);
-      }
-      if (onClearInitialSelection) {
-        onClearInitialSelection();
-      }
+      if (matched) setSelectedEvent(matched);
+      if (onClearInitialSelection) onClearInitialSelection();
     }
   }, [initialSelectedEventId, events]);
 
@@ -73,43 +69,64 @@ export default function EventsPage({
     return ["All", ...types];
   }, [events]);
 
+  const ruleOptions = useMemo(() => {
+    const rules = Array.from(
+      new Set(events.map((item) => item.ruleId).filter(Boolean))
+    );
+    return ["All", ...rules];
+  }, [events]);
+
   const filteredEvents = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
-
     return events.filter((item) => {
       const matchesSeverity =
         severityFilter === "All" ||
         (item.severity || "").toLowerCase() === severityFilter.toLowerCase();
-
       const matchesType =
         eventTypeFilter === "All" || item.type === eventTypeFilter;
-
+      const matchesRule =
+        ruleFilter === "All" || (item.ruleId || "") === ruleFilter;
       const matchesSearch =
         query === "" ||
         (item.id || "").toLowerCase().includes(query) ||
         (item.type || "").toLowerCase().includes(query) ||
+        (item.actorLabel || "").toLowerCase().includes(query) ||
         (item.sourceIp || "").toLowerCase().includes(query) ||
         (item.targetResource || "").toLowerCase().includes(query) ||
-        (item.ruleMatched || "").toLowerCase().includes(query) ||
+        (item.ruleId || "").toLowerCase().includes(query) ||
+        (item.credentialId || "").toLowerCase().includes(query) ||
+        (item.journeyId || "").toLowerCase().includes(query) ||
         (item.details || "").toLowerCase().includes(query);
 
-      return matchesSeverity && matchesType && matchesSearch;
+      return matchesSeverity && matchesType && matchesRule && matchesSearch;
     });
-  }, [events, searchTerm, severityFilter, eventTypeFilter]);
+  }, [events, searchTerm, severityFilter, eventTypeFilter, ruleFilter]);
 
   const hasActiveFilters =
     searchTerm.trim() !== "" ||
     severityFilter !== "All" ||
-    eventTypeFilter !== "All";
+    eventTypeFilter !== "All" ||
+    ruleFilter !== "All";
 
   function handleResetFilters() {
     setSearchTerm("");
     setSeverityFilter("All");
     setEventTypeFilter("All");
+    setRuleFilter("All");
+  }
+
+  function handleSelectEvent(ev) {
+    setSelectedEvent(ev);
+    requestAnimationFrame(() => {
+      detailRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    });
   }
 
   if (loading) {
-    return <LoadingIndicator message="Loading security events..." />;
+    return <LoadingIndicator message="Loading security event stream..." />;
   }
 
   return (
@@ -126,27 +143,38 @@ export default function EventsPage({
         <div className="card-header">
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-              <h2 className="card-title">Security Event Log</h2>
+              <h2 className="card-title">Security Event Investigation Stream</h2>
               {isSynthetic && <span className="demo-tag">Demonstration Data</span>}
             </div>
             <p className="card-subtitle">
-              Click any event row to inspect full telemetry, source IP, target resource, and matched rule
+              Append-only telemetry stream evaluated by deterministic detection rules
             </p>
           </div>
-          <span className="mono" style={{ color: "var(--text-secondary)" }}>
-            Showing {filteredEvents.length} of {events.length} events
-          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <span className="mono" style={{ color: "var(--text-muted)" }}>
+              {filteredEvents.length} / {events.length} events
+            </span>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={loadEvents}>
+              <IconRefresh size={12} />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
 
-        <div className="filter-bar" style={{ marginBottom: "16px" }}>
-          <input
-            type="text"
-            className="input"
-            placeholder="Search by Event ID, type, source IP, target resource, or rule..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            aria-label="Search security events"
-          />
+        <div className="filter-bar" style={{ marginBottom: "14px" }}>
+          <div className="search-input-wrap">
+            <span className="search-input-icon">
+              <IconSearch size={14} />
+            </span>
+            <input
+              type="text"
+              className="input"
+              placeholder="Search event ID, actor, resource, rule, credential, or journey..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              aria-label="Search security events"
+            />
+          </div>
 
           <select
             className="select"
@@ -174,9 +202,24 @@ export default function EventsPage({
             ))}
           </select>
 
+          {ruleOptions.length > 1 && (
+            <select
+              className="select"
+              value={ruleFilter}
+              onChange={(e) => setRuleFilter(e.target.value)}
+              aria-label="Filter by detection rule"
+            >
+              {ruleOptions.map((rule) => (
+                <option key={rule} value={rule}>
+                  Rule: {rule}
+                </option>
+              ))}
+            </select>
+          )}
+
           <button
             type="button"
-            className="btn"
+            className="btn btn-ghost"
             onClick={handleResetFilters}
             disabled={!hasActiveFilters}
           >
@@ -189,14 +232,14 @@ export default function EventsPage({
             <p style={{ margin: "0 0 10px", color: "var(--text-secondary)" }}>
               No security events have been recorded yet.
             </p>
-            <button type="button" className="btn btn-sm" onClick={loadEvents}>
+            <button type="button" className="btn btn-sm btn-primary" onClick={loadEvents}>
               Refresh Events
             </button>
           </div>
         ) : filteredEvents.length === 0 ? (
           <div className="empty-state">
             <p style={{ margin: "0 0 10px", color: "var(--text-secondary)" }}>
-              No security events match the active search or filter criteria.
+              No security events match your active filter criteria.
             </p>
             <button
               type="button"
@@ -210,23 +253,38 @@ export default function EventsPage({
           <EventsTable
             events={filteredEvents}
             selectedEventId={selectedEvent?.id}
-            onSelectEvent={setSelectedEvent}
+            onSelectEvent={handleSelectEvent}
           />
         )}
       </section>
 
       {selectedEvent && (
-        <section className="card detail-panel" aria-label="Selected event details">
+        <section
+          ref={detailRef}
+          className="card detail-panel"
+          aria-label="Selected event details"
+        >
           <div className="card-header">
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                 <h2 className="card-title">
-                  Event Details: <span className="mono">{selectedEvent.id}</span>
+                  Telemetry Inspector:{" "}
+                  <span className="mono" style={{ color: "var(--accent-blue)" }}>
+                    {String(selectedEvent.id).startsWith("EVT-")
+                      ? selectedEvent.id
+                      : `EVT-${selectedEvent.id}`}
+                  </span>
                 </h2>
-                {isSynthetic && <span className="demo-tag">Demonstration Data</span>}
+                {selectedEvent.ruleId && (
+                  <span className="rule-pill">{selectedEvent.ruleId}</span>
+                )}
+                {selectedEvent.repeatedActivity && (
+                  <span className="badge severity-high">Repeated Activity</span>
+                )}
+                {isSynthetic && <span className="demo-tag">Demo Data</span>}
               </div>
               <p className="card-subtitle">
-                Rule-based detection metadata for the selected security event
+                Rule evaluation metadata, attribution scope, and evidence-chain anchor
               </p>
             </div>
             <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
@@ -234,71 +292,97 @@ export default function EventsPage({
               <StatusBadge status={selectedEvent.status} />
               <button
                 type="button"
-                className="btn btn-sm"
+                className="btn btn-sm btn-ghost"
                 onClick={() => setSelectedEvent(null)}
               >
-                Close Details
+                Close
               </button>
             </div>
           </div>
 
-          <div className="detail-grid" style={{ marginBottom: "12px" }}>
-            <div className="detail-field">
-              <div className="detail-label">Event ID</div>
-              <div className="detail-value mono">{selectedEvent.id}</div>
-            </div>
+          <div className="detail-grid" style={{ marginBottom: "10px" }}>
             <div className="detail-field">
               <div className="detail-label">Event Type</div>
-              <div className="detail-value">{selectedEvent.type}</div>
-            </div>
-            <div className="detail-field">
-              <div className="detail-label">Timestamp</div>
-              <div className="detail-value">{selectedEvent.timestamp}</div>
-            </div>
-            <div className="detail-field">
-              <div className="detail-label">Source IP</div>
-              <div className="detail-value mono">{selectedEvent.sourceIp}</div>
-            </div>
-            <div className="detail-field">
-              <div className="detail-label">Severity</div>
-              <div className="detail-value">
-                <SeverityBadge severity={selectedEvent.severity} />
+              <div className="detail-value" style={{ fontWeight: 500 }}>
+                {selectedEvent.type}
               </div>
             </div>
             <div className="detail-field">
-              <div className="detail-label">Matched Rule</div>
+              <div className="detail-label">Timestamp (UTC)</div>
               <div className="detail-value mono">
-                {selectedEvent.ruleMatched || "Not provided"}
+                {formatUtcTimestamp(selectedEvent.timestamp)}
               </div>
             </div>
-          </div>
-
-          <div className="detail-field" style={{ marginBottom: "12px" }}>
-            <div className="detail-label">Target Resource</div>
-            <div className="detail-value mono">
-              {selectedEvent.targetResource}
+            <div className="detail-field">
+              <div className="detail-label">Actor / Session Label</div>
+              <div className="detail-value mono">
+                {selectedEvent.actorLabel || "Not provided"}
+              </div>
             </div>
+            <div className="detail-field">
+              <div className="detail-label">Observed Source IP</div>
+              <div className="detail-value mono">
+                {selectedEvent.sourceIp || "Not recorded"}
+              </div>
+            </div>
+            <div className="detail-field">
+              <div className="detail-label">Target Resource</div>
+              <div className="detail-value mono">
+                {selectedEvent.targetResource}
+              </div>
+            </div>
+            {selectedEvent.confidence !== null && selectedEvent.confidence !== undefined && (
+              <div className="detail-field">
+                <div className="detail-label">Detection Confidence</div>
+                <div className="detail-value">
+                  <span className="mono">
+                    {Math.round(selectedEvent.confidence * 100)}%
+                  </span>
+                  <div className="confidence-meter">
+                    <div className="confidence-track">
+                      <div
+                        className="confidence-fill"
+                        style={{
+                          width: `${Math.round(selectedEvent.confidence * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {(selectedEvent.credentialId || selectedEvent.journeyId) && (
-            <div className="detail-grid" style={{ marginBottom: "12px" }}>
+            <div className="detail-grid" style={{ marginBottom: "10px" }}>
               {selectedEvent.credentialId && (
                 <div className="detail-field">
                   <div className="detail-label">Associated Decoy Credential</div>
-                  <div className="detail-value mono">{selectedEvent.credentialId}</div>
+                  <div className="detail-value mono">
+                    {selectedEvent.credentialId}
+                  </div>
                 </div>
               )}
               {selectedEvent.journeyId && (
                 <div className="detail-field">
                   <div className="detail-label">Credential Journey ID</div>
-                  <div className="detail-value mono">{selectedEvent.journeyId}</div>
+                  <div className="detail-value mono" style={{ color: "var(--accent-blue)" }}>
+                    {selectedEvent.journeyId}
+                  </div>
                 </div>
               )}
             </div>
           )}
 
+          {selectedEvent.integrityHash && (
+            <div className="detail-field" style={{ marginBottom: "10px" }}>
+              <div className="detail-label">SHA-256 Event Integrity Hash</div>
+              <div className="hash-full">{selectedEvent.integrityHash}</div>
+            </div>
+          )}
+
           <div className="detail-field">
-            <div className="detail-label">Observed Event Summary</div>
+            <div className="detail-label">Explainable Detection Reason</div>
             <div className="detail-value">{selectedEvent.details}</div>
           </div>
         </section>

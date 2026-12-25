@@ -1,4 +1,5 @@
 import React from "react";
+import { IconMenu, IconRefresh } from "./Icons.jsx";
 
 export default function Navbar({
   pageTitle,
@@ -16,19 +17,30 @@ export default function Navbar({
           onClick={onToggleSidebar}
           aria-label="Toggle navigation menu"
         >
-          Menu
+          <IconMenu size={16} />
+          <span>Menu</span>
         </button>
-        <h1 className="navbar-title">{pageTitle}</h1>
+
+        <div className="navbar-title-group">
+          <span className="navbar-kicker">Trust Labyrinth Console</span>
+          <h1 className="navbar-title">{pageTitle}</h1>
+        </div>
       </div>
 
       <div className="navbar-right">
         {isSyntheticData && (
-          <span className="synthetic-pill" title="Backend offline: showing synthetic sample data">
-            Synthetic Sample Data
+          <span
+            className="synthetic-pill"
+            title="Backend offline: showing synthetic sample data"
+          >
+            Demo Fallback Data
           </span>
         )}
 
-        <div className="health-pill" title={backendHealth.statusText}>
+        <div
+          className={`health-pill ${backendHealth.healthy ? "online" : ""}`}
+          title={backendHealth.statusText}
+        >
           <span
             className={`health-dot ${backendHealth.healthy ? "online" : "offline"}`}
             aria-hidden="true"
@@ -38,10 +50,12 @@ export default function Navbar({
 
         <button
           type="button"
-          className="btn btn-sm"
+          className="btn btn-sm btn-ghost"
           onClick={onRefreshHealth}
+          title="Re-check local backend connectivity"
         >
-          Check Backend
+          <IconRefresh size={13} />
+          <span>Check Backend</span>
         </button>
       </div>
     </header>

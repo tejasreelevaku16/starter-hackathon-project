@@ -7,23 +7,48 @@ import IncidentsPage from "./pages/IncidentsPage.jsx";
 import JourneysPage from "./pages/JourneysPage.jsx";
 import EvidencePage from "./pages/EvidencePage.jsx";
 import DeceptionPage from "./pages/DeceptionPage.jsx";
+import DecoyAdminPortalPage from "./pages/DecoyAdminPortalPage.jsx";
 import { checkBackendHealth } from "./services/api.js";
+
+const DECOY_PORTAL_PATH = "/synthetic-admin/billing-console";
 
 const PAGE_TITLES = {
   dashboard: "SOC Dashboard",
   events: "Security Events",
-  incidents: "Incidents",
+  incidents: "Incident Investigation",
   journeys: "Credential Journeys",
-  evidence: "Evidence Verification",
+  evidence: "Evidence Vault",
   deception: "Deception Environment",
 };
 
+const SIDEBAR_PREF_KEY = "tl_sidebar_collapsed";
+
+function isPortalUrl() {
+  try {
+    return (
+      window.location.pathname === DECOY_PORTAL_PATH ||
+      window.location.hash === `#${DECOY_PORTAL_PATH}`
+    );
+  } catch {
+    return false;
+  }
+}
+
 export default function App() {
-  const [activePage, setActivePage] = useState("dashboard");
+  const [activePage, setActivePage] = useState(() =>
+    isPortalUrl() ? "decoy-admin-portal" : "dashboard"
+  );
   const [selectedEventIdFromDashboard, setSelectedEventIdFromDashboard] =
     useState(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isSyntheticData, setIsSyntheticData] = useState(true);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem(SIDEBAR_PREF_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [isSyntheticData, setIsSyntheticData] = useState(false);
   const [backendHealth, setBackendHealth] = useState({
     healthy: false,
     statusText: "Checking backend...",
@@ -37,7 +62,49 @@ export default function App() {
 
   useEffect(() => {
     refreshHealth();
+    function handlePopState() {
+      if (isPortalUrl()) {
+        setActivePage("decoy-admin-portal");
+      } else {
+        setActivePage((prev) =>
+          prev === "decoy-admin-portal" ? "deception" : prev
+        );
+      }
+    }
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
   }, []);
+
+  function handleOpenDecoyPortal() {
+    try {
+      window.history.pushState({}, "", DECOY_PORTAL_PATH);
+    } catch {
+      // Ignore history API restrictions.
+    }
+    setActivePage("decoy-admin-portal");
+  }
+
+  function handleReturnFromPortal() {
+    try {
+      window.history.pushState({}, "", "/");
+    } catch {
+      // Ignore history API restrictions.
+    }
+    setActivePage("deception");
+    refreshHealth();
+  }
+
+  function handleToggleCollapse() {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_PREF_KEY, next ? "1" : "0");
+      } catch {
+        // Ignore storage errors in restricted contexts.
+      }
+      return next;
+    });
+  }
 
   function handleOpenEventFromDashboard(eventId) {
     setSelectedEventIdFromDashboard(eventId);
@@ -69,7 +136,12 @@ export default function App() {
       case "evidence":
         return <EvidencePage onSyntheticStatusChange={setIsSyntheticData} />;
       case "deception":
-        return <DeceptionPage onSyntheticStatusChange={setIsSyntheticData} />;
+        return (
+          <DeceptionPage
+            onSyntheticStatusChange={setIsSyntheticData}
+            onOpenDecoyPortal={handleOpenDecoyPortal}
+          />
+        );
       default:
         return (
           <DashboardPage
@@ -81,6 +153,12 @@ export default function App() {
     }
   }
 
+  if (activePage === "decoy-admin-portal") {
+    return (
+      <DecoyAdminPortalPage onReturnToConsole={handleReturnFromPortal} />
+    );
+  }
+
   return (
     <div className="app-shell">
       <Sidebar
@@ -88,6 +166,8 @@ export default function App() {
         onSelectPage={setActivePage}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
+        isCollapsed={isSidebarCollapsed}
+        onToggleCollapse={handleToggleCollapse}
       />
 
       <div className="main-area">

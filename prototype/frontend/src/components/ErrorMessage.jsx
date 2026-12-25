@@ -1,28 +1,17 @@
 import React from "react";
+import { IconRefresh } from "./Icons.jsx";
 
-export default function ErrorMessage({
-  message,
-  onRetry,
-  variant = "warning",
-}) {
-  if (!message) {
-    return null;
-  }
-
-  const isError = variant === "error";
-
+export default function ErrorMessage({ message, onRetry, variant = "error" }) {
   return (
-    <div
-      className={`alert-banner ${isError ? "is-error" : ""}`}
-      role="alert"
-    >
-      <div>
-        <strong>{isError ? "API Error: " : "Notice: "}</strong>
-        <span>{message}</span>
+    <div className={`notice-box ${variant}`} role="alert">
+      <div style={{ flex: 1 }}>
+        <strong>{variant === "warning" ? "Notice: " : "Error: "}</strong>
+        {message}
       </div>
       {onRetry && (
         <button type="button" className="btn btn-sm" onClick={onRetry}>
-          Retry Connection
+          <IconRefresh size={12} />
+          <span>Retry</span>
         </button>
       )}
     </div>
