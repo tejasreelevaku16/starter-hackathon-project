@@ -97,6 +97,10 @@ def list_evidence_records(connection: sqlite3.Connection) -> list[dict[str, Any]
     rows = connection.execute(
         "SELECT * FROM security_events ORDER BY id ASC"
     ).fetchall()
+    incident_rows = connection.execute(
+        "SELECT id, event_id FROM incidents"
+    ).fetchall()
+    incident_by_event = {r["event_id"]: r["id"] for r in incident_rows}
     checked_at = datetime.now(timezone.utc).isoformat(timespec="microseconds")
     expected_previous_hash: str | None = None
     chain_broken_at: int | None = None
@@ -122,11 +126,14 @@ def list_evidence_records(connection: sqlite3.Connection) -> list[dict[str, Any]
                     f"Preceding chain link failed earlier at event {chain_broken_at}."
                 )
 
+        inc_id = incident_by_event.get(row["id"])
         records.append(
             {
                 "id": f"EVD-{row['id']}",
                 "rawEventId": row["id"],
                 "relatedEventId": f"EVT-{row['id']}",
+                "relatedIncidentId": f"INC-{inc_id}" if inc_id is not None else None,
+                "related_incident_id": inc_id,
                 "eventTimestamp": row["occurred_at"],
                 "eventType": row["event_type"],
                 "targetResource": row["resource_id"],

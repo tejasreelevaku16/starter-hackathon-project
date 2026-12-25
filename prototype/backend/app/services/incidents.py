@@ -5,6 +5,7 @@ from typing import Any
 
 from app.database import get_connection
 from app.services.evidence import build_evidence_manifest, verify_chain_through
+from app.services.journeys import _build_journey_payload
 
 DEFAULT_CONTAINMENT_SUMMARIES = {
     "deactivate_synthetic_decoy": (
@@ -322,7 +323,7 @@ def record_containment_action(
 
 
 def export_incident_bundle(incident_id: int) -> dict[str, Any] | None:
-    """Export an incident, timeline, notes, containment actions, and evidence manifest."""
+    """Export an incident, timeline, journey, notes, containment actions, and evidence manifest."""
     with get_connection() as connection:
         row = connection.execute(
             "SELECT * FROM incidents WHERE id = ?",
@@ -332,14 +333,27 @@ def export_incident_bundle(incident_id: int) -> dict[str, Any] | None:
             return None
         incident = _hydrate_incident(connection, row, include_timeline=True)
         manifest = build_evidence_manifest(connection, incident_id=incident_id)
+        journey = (
+            _build_journey_payload(connection, incident["journey_id"])
+            if incident.get("journey_id")
+            else None
+        )
         return {
             "export_format": "trust_labyrinth_incident_json_v1",
             "exported_at": datetime.now(timezone.utc).isoformat(timespec="microseconds"),
             "safety_notice": (
                 "All records in this export are synthetic demonstration artifacts. "
-                "No real credentials or personal data are included."
+                "No real credentials or personal data are included. "
+                "SHA-256 hash chaining supports tamper-evident integrity checking, "
+                "not a complete legal chain-of-custody system."
             ),
             "incident": incident,
+            "journey": journey,
+            "observed_vs_inferred": {
+                "observed_events": journey["observed_events"] if journey else incident.get("timeline", []),
+                "inferred_connections": journey["inferred_connections"] if journey else [],
+                "inferred_actor_correlations": journey["inferred_actor_correlations"] if journey else [],
+            },
             "evidence_manifest": manifest,
         }
 

@@ -87,24 +87,43 @@ function normalizeDecoyResourceRecord(item) {
     return item;
   }
 
+  const resourceType = item.resource_type || "decoy_credential";
+  const categoryFallbackMap = {
+    canary_file: "Canary Files",
+    decoy_admin: "Fake Admin Interfaces",
+    decoy_endpoint: "Decoy Internal APIs",
+    decoy_db_credential: "Fake Database Credentials",
+    db_credential: "Fake Database Credentials",
+    decoy_config: "Synthetic Config Files",
+    decoy_credential: "Decoy API Keys",
+    api_credential: "Decoy API Keys",
+    admin_credential: "Decoy API Keys",
+  };
+  const isActive =
+    typeof item.active === "boolean"
+      ? item.active
+      : String(item.status || "").toLowerCase() === "active";
+  const normalizedStatus = isActive ? "Active" : "Inactive";
+
   return {
     id: String(item.id),
     name: item.name || String(item.id),
-    category:
-      item.resource_type === "canary_file"
-        ? "Canary Files"
-        : item.resource_type === "decoy_admin"
-        ? "Fake Admin Interfaces"
-        : item.resource_type === "decoy_endpoint"
-        ? "Decoy Internal APIs"
-        : "Decoy API Keys",
-    resourceType: item.resource_type || "decoy_credential",
+    category: item.category || categoryFallbackMap[resourceType] || "Decoy API Keys",
+    resourceType,
     decoyIdentifier: String(item.id),
-    location: "Registered on local backend",
-    demonstrationStatus: item.active ? "Active (Backend)" : "Inactive (Backend)",
+    location: item.location || "Not provided by backend",
+    classification: item.classification || "synthetic",
+    active: isActive,
+    status: normalizedStatus,
+    demonstrationStatus: normalizedStatus,
     plantedAt: item.planted_at || "Unknown",
-    triggerCount: null,
-    lastEventId: "Check Events log",
+    triggerCount:
+      typeof item.trigger_count === "number" ? item.trigger_count : null,
+    lastEventId:
+      item.last_event_id != null ? `EVT-${item.last_event_id}` : "None observed",
+    boundCredentialIds: Array.isArray(item.bound_credential_ids)
+      ? item.bound_credential_ids
+      : [],
     description: item.description || "No description provided by backend.",
   };
 }
@@ -364,7 +383,7 @@ export async function verifyEvidenceRecord(evidenceId) {
 
 export function getDeceptionResources() {
   return requestWithFallback(
-    "/api/credentials",
+    "/api/decoys",
     SYNTHETIC_DECEPTION_RESOURCES,
     "deception environment resources",
     (list) => (Array.isArray(list) ? list.map(normalizeDecoyResourceRecord) : [])

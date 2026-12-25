@@ -292,6 +292,8 @@ class EvidenceVerification(BaseModel):
 
 class EvidenceDetailRead(BaseModel):
     event_id: int
+    evidence_id: str | None = None
+    related_incident_id: int | None = None
     event: SecurityEventRead
     verification: EvidenceVerification
     limitation_notice: str = (

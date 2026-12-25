@@ -1,22 +1,25 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import StatusBadge from "../components/StatusBadge.jsx";
 import LoadingIndicator from "../components/LoadingIndicator.jsx";
 import ErrorMessage from "../components/ErrorMessage.jsx";
 import { getDeceptionResources } from "../services/api.js";
 
-const RESOURCE_CATEGORIES = [
-  "All",
+const DEFAULT_CATEGORIES = [
   "Decoy API Keys",
   "Canary Files",
   "Fake Admin Interfaces",
   "Fake Database Credentials",
   "Decoy Internal APIs",
+  "Synthetic Config Files",
 ];
 
 function getStatusBadgeTone(statusText) {
   const normalized = (statusText || "").toLowerCase();
   if (normalized.includes("triggered")) {
     return "Alert Triggered";
+  }
+  if (normalized.includes("inactive")) {
+    return "Inactive";
   }
   if (normalized.includes("active") || normalized.includes("planted")) {
     return "Verified";
@@ -32,6 +35,7 @@ export default function DeceptionPage({ onSyntheticStatusChange }) {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
   const [isSynthetic, setIsSynthetic] = useState(false);
+  const detailPanelRef = useRef(null);
 
   async function loadResources() {
     setLoading(true);
@@ -55,35 +59,57 @@ export default function DeceptionPage({ onSyntheticStatusChange }) {
     loadResources();
   }, []);
 
+  const availableCategories = useMemo(() => {
+    const extras = resources
+      .map((item) => item.category)
+      .filter((cat) => cat && !DEFAULT_CATEGORIES.includes(cat));
+    return [...DEFAULT_CATEGORIES, ...Array.from(new Set(extras))];
+  }, [resources]);
+
   const categoryCounts = useMemo(() => {
     const counts = {};
-    RESOURCE_CATEGORIES.slice(1).forEach((cat) => {
+    availableCategories.forEach((cat) => {
       counts[cat] = resources.filter((item) => item.category === cat).length;
     });
     return counts;
-  }, [resources]);
+  }, [availableCategories, resources]);
 
   const filteredResources = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
     return resources.filter((item) => {
       const matchesCategory =
         categoryFilter === "All" || item.category === categoryFilter;
+      const boundIds = Array.isArray(item.boundCredentialIds)
+        ? item.boundCredentialIds.join(" ")
+        : "";
       const matchesSearch =
         query === "" ||
         (item.id || "").toLowerCase().includes(query) ||
         (item.name || "").toLowerCase().includes(query) ||
         (item.category || "").toLowerCase().includes(query) ||
         (item.decoyIdentifier || "").toLowerCase().includes(query) ||
-        (item.location || "").toLowerCase().includes(query);
+        (item.location || "").toLowerCase().includes(query) ||
+        (item.description || "").toLowerCase().includes(query) ||
+        boundIds.toLowerCase().includes(query);
 
       return matchesCategory && matchesSearch;
     });
   }, [resources, categoryFilter, searchTerm]);
 
+  function handleInspectResource(resourceItem) {
+    setSelectedResource(resourceItem);
+    requestAnimationFrame(() => {
+      detailPanelRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    });
+  }
+
   function handleRowKeyDown(e, resourceItem) {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      setSelectedResource(resourceItem);
+      handleInspectResource(resourceItem);
     }
   }
 
@@ -109,7 +135,7 @@ export default function DeceptionPage({ onSyntheticStatusChange }) {
       </div>
 
       <section className="deception-summary-grid" aria-label="Synthetic resource categories">
-        {RESOURCE_CATEGORIES.slice(1).map((cat) => {
+        {availableCategories.map((cat) => {
           const isActive = categoryFilter === cat;
           return (
             <button
@@ -162,7 +188,7 @@ export default function DeceptionPage({ onSyntheticStatusChange }) {
             onChange={(e) => setCategoryFilter(e.target.value)}
             aria-label="Filter by deception category"
           >
-            {RESOURCE_CATEGORIES.map((category) => (
+            {["All", ...availableCategories].map((category) => (
               <option key={category} value={category}>
                 Category: {category}
               </option>
@@ -182,7 +208,20 @@ export default function DeceptionPage({ onSyntheticStatusChange }) {
           </button>
         </div>
 
-        {filteredResources.length === 0 ? (
+        {resources.length === 0 ? (
+          <div className="empty-state">
+            <p style={{ margin: "0 0 10px", color: "var(--text-secondary)" }}>
+              No synthetic deception resources are registered on the backend.
+            </p>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={loadResources}
+            >
+              Refresh Resources
+            </button>
+          </div>
+        ) : filteredResources.length === 0 ? (
           <div className="empty-state">
             <p style={{ margin: "0 0 10px", color: "var(--text-secondary)" }}>
               No synthetic deception resources match your current filter.
@@ -221,7 +260,7 @@ export default function DeceptionPage({ onSyntheticStatusChange }) {
                       className={`clickable-row ${
                         isSelected ? "selected-row" : ""
                       }`}
-                      onClick={() => setSelectedResource(item)}
+                      onClick={() => handleInspectResource(item)}
                       onKeyDown={(e) => handleRowKeyDown(e, item)}
                       tabIndex={0}
                       aria-selected={isSelected}
@@ -237,6 +276,9 @@ export default function DeceptionPage({ onSyntheticStatusChange }) {
                             getStatusBadgeTone(item.demonstrationStatus) ===
                             "Alert Triggered"
                               ? "status-failed"
+                              : getStatusBadgeTone(item.demonstrationStatus) ===
+                                "Inactive"
+                              ? "status-neutral"
                               : "status-verified"
                           }`}
                         >
@@ -249,7 +291,7 @@ export default function DeceptionPage({ onSyntheticStatusChange }) {
                           className="btn btn-sm btn-primary"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setSelectedResource(item);
+                            handleInspectResource(item);
                           }}
                         >
                           {isSelected ? "Viewing" : "Inspect"}
@@ -265,7 +307,11 @@ export default function DeceptionPage({ onSyntheticStatusChange }) {
       </section>
 
       {selectedResource && (
-        <section className="card detail-panel" aria-label="Selected deception resource details">
+        <section
+          ref={detailPanelRef}
+          className="card detail-panel"
+          aria-label="Selected deception resource details"
+        >
           <div className="card-header">
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
@@ -274,6 +320,9 @@ export default function DeceptionPage({ onSyntheticStatusChange }) {
                   {selectedResource.name}
                 </h2>
                 <span className="demo-tag">{selectedResource.category}</span>
+                {selectedResource.classification && (
+                  <span className="demo-tag">{selectedResource.classification}</span>
+                )}
               </div>
               <p className="card-subtitle">
                 Synthetic deception resource configuration and telemetry status
@@ -301,7 +350,7 @@ export default function DeceptionPage({ onSyntheticStatusChange }) {
               </div>
             </div>
             <div className="detail-field">
-              <div className="detail-label">Demonstration Status</div>
+              <div className="detail-label">Active Status</div>
               <div className="detail-value">
                 {selectedResource.demonstrationStatus}
               </div>
@@ -324,6 +373,16 @@ export default function DeceptionPage({ onSyntheticStatusChange }) {
             <div className="detail-label">Associated Location / Endpoint</div>
             <div className="detail-value mono">{selectedResource.location}</div>
           </div>
+
+          {Array.isArray(selectedResource.boundCredentialIds) &&
+            selectedResource.boundCredentialIds.length > 0 && (
+              <div className="detail-field" style={{ marginBottom: "12px" }}>
+                <div className="detail-label">Bound Synthetic Decoy Credentials</div>
+                <div className="detail-value mono">
+                  {selectedResource.boundCredentialIds.join(", ")}
+                </div>
+              </div>
+            )}
 
           <div className="detail-field">
             <div className="detail-label">Deception Purpose & Safety Scope</div>
