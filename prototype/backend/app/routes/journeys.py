@@ -1,20 +1,36 @@
-"""Retrieve events correlated to a supplied credential journey identifier."""
+"""Retrieve reconstructed credential journeys and correlated event sequences."""
 
-from fastapi import APIRouter, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query
 
 from app.schemas import JourneyRead
-from app.services.events import get_journey_events
+from app.services.journeys import get_journey_detail, list_journeys
 
 router = APIRouter(prefix="/journeys", tags=["journeys"])
+credential_journeys_router = APIRouter(
+    prefix="/credential-journeys", tags=["journeys"]
+)
+
+
+@router.get("", response_model=list[JourneyRead])
+def read_journeys(
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+) -> list[dict]:
+    return list_journeys(limit=limit)
 
 
 @router.get("/{journey_id}", response_model=JourneyRead)
 def read_journey(journey_id: str) -> dict:
-    events = get_journey_events(journey_id)
-    if not events:
+    journey = get_journey_detail(journey_id)
+    if journey is None:
         raise HTTPException(status_code=404, detail="Journey not found.")
-    return {
-        "journey_id": journey_id,
-        "event_count": len(events),
-        "events": events,
-    }
+    return journey
+
+
+@credential_journeys_router.get("", response_model=list[JourneyRead])
+def read_credential_journeys(
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+) -> list[dict]:
+    """Frontend-compatible alias returning reconstructed credential journeys."""
+    return list_journeys(limit=limit)
