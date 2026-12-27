@@ -49,9 +49,16 @@ def test_decoy_admin_portal_event_triggers_rule_incident_and_chain(isolated_db):
     incidents = read_incidents()
     assert len(incidents) == 1
     assert incidents[0]["event_id"] == saved["id"]
+    assert incidents[0]["event_type"] == "decoy_admin_login_attempt"
+    assert incidents[0]["resource_id"] == "decoy-admin-portal-001"
+    assert incidents[0]["resource_name"] == "Fake internal admin portal"
+    assert incidents[0]["actor_label"] == "aarav.sharma"
+    assert incidents[0]["evidence_id"] == f"EVD-{saved['id']}"
     assert incidents[0]["rule_id"] == "RULE-DECOY-ADMIN-001"
     assert incidents[0]["title"] == "Decoy admin portal interaction"
     assert incidents[0]["status"] == "New"
+    # No credential or resource binding exists for standalone admin portal probe.
+    assert incidents[0]["journey_id"] is None
 
     verification = verify_evidence_by_path(saved["id"])
     assert verification["valid"] is True

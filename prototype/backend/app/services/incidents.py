@@ -41,6 +41,19 @@ def _hydrate_incident(
     credential_id = primary_event["credential_id"] if primary_event else None
     incident["journey_id"] = journey_id
     incident["decoy_credential_id"] = credential_id
+    incident["event_type"] = primary_event["event_type"] if primary_event else None
+    incident["resource_id"] = primary_event["resource_id"] if primary_event else None
+    incident["actor_label"] = primary_event["actor_label"] if primary_event else None
+    incident["evidence_id"] = f"EVD-{primary_event['id']}" if primary_event else None
+
+    if primary_event is not None:
+        res_row = connection.execute(
+            "SELECT name FROM deception_resources WHERE id = ?",
+            (primary_event["resource_id"],),
+        ).fetchone()
+        incident["resource_name"] = res_row["name"] if res_row else None
+    else:
+        incident["resource_name"] = None
 
     detection_row = connection.execute(
         """

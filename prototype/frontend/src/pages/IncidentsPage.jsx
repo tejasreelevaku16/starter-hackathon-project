@@ -415,6 +415,65 @@ export default function IncidentsPage({ onSyntheticStatusChange }) {
                 </div>
 
                 <div className="detail-field">
+                  <div className="detail-label">Event Type</div>
+                  <div className="detail-value mono">
+                    {activeIncident.eventType ||
+                      activeIncident.timeline?.[0]?.type ||
+                      "Not provided"}
+                  </div>
+                </div>
+
+                <div className="detail-field">
+                  <div className="detail-label">Decoy Resource</div>
+                  <div className="detail-value">
+                    <div style={{ fontWeight: 500 }}>
+                      {activeIncident.resourceName || "Synthetic decoy resource"}
+                    </div>
+                    {(activeIncident.resourceId ||
+                      activeIncident.timeline?.[0]?.targetResource) && (
+                      <div className="mono" style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>
+                        {activeIncident.resourceId ||
+                          activeIncident.timeline?.[0]?.targetResource}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="detail-field">
+                  <div className="detail-label">Actor / Session Label</div>
+                  <div className="detail-value mono">
+                    {activeIncident.actorLabel ||
+                      activeIncident.timeline?.[0]?.actorLabel ||
+                      "Not provided"}
+                  </div>
+                </div>
+
+                <div className="detail-field">
+                  <div className="detail-label">Related Evidence</div>
+                  <div className="detail-value mono">
+                    {activeIncident.evidenceId ||
+                      (activeIncident.relatedEventIds?.[0]
+                        ? `EVD-${String(activeIncident.relatedEventIds[0]).replace(/^EVT-/, "")}`
+                        : "None")}
+                    {activeIncident.evidenceVerification && (
+                      <div
+                        style={{
+                          fontSize: "11px",
+                          color: activeIncident.evidenceVerification.valid
+                            ? "var(--accent-emerald)"
+                            : "var(--color-critical)",
+                          marginTop: "2px",
+                        }}
+                      >
+                        {activeIncident.evidenceVerification.valid
+                          ? "Hash chain verified"
+                          : "Chain mismatch detected"}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="detail-field">
                   <div className="detail-label">Decoy Credential</div>
                   <div className="detail-value mono">
                     {activeIncident.decoyCredentialId || "None linked"}
@@ -517,6 +576,7 @@ export default function IncidentsPage({ onSyntheticStatusChange }) {
                             <div className="timeline-meta">
                               <span className="mono">{ev.targetResource}</span>
                               {ev.actorLabel && <span>• Actor: {ev.actorLabel}</span>}
+                              <span>• EVD-{ev.id}</span>
                             </div>
                           </div>
                           <span className="mono" style={{ color: "var(--text-muted)", fontSize: "11px" }}>

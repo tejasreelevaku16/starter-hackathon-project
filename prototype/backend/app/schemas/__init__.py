@@ -158,6 +158,11 @@ class IncidentRead(BaseModel):
     confidence: float
     status: str
     created_at: datetime
+    event_type: str | None = None
+    resource_id: str | None = None
+    resource_name: str | None = None
+    actor_label: str | None = None
+    evidence_id: str | None = None
     related_event_ids: list[int] = Field(default_factory=list)
     related_incident_ids: list[int] = Field(default_factory=list)
     decoy_credential_id: str | None = None
