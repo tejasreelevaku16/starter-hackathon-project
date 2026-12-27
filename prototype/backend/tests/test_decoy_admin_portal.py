@@ -83,3 +83,54 @@ def test_decoy_admin_portal_rejects_password_field_in_payload():
                 "password": "must-never-be-accepted",
             }
         )
+
+
+def test_multiple_decoy_admin_attempts_escalate_and_preserve_chain(isolated_db):
+    sentinel_passwords = ["DEMO_PW_ONE!", "DEMO_PW_TWO!", "DEMO_PW_THREE!"]
+    created_events = []
+    for actor in ("demo.visitor.1", "demo.visitor.2", "demo.visitor.3"):
+        created_events.append(
+            create_event(
+                EventCreate(
+                    event_type="decoy_admin_login_attempt",
+                    resource_type="decoy_admin",
+                    resource_id="decoy-admin-portal-001",
+                    actor_label=actor,
+                )
+            )
+        )
+
+    # First two attempts fire RULE-DECOY-ADMIN-001 (high); 3rd escalates to critical.
+    assert created_events[0]["rule_id"] == "RULE-DECOY-ADMIN-001"
+    assert created_events[0]["severity"] == "high"
+    assert created_events[1]["rule_id"] == "RULE-DECOY-ADMIN-001"
+    assert created_events[1]["severity"] == "high"
+    assert (
+        created_events[2]["rule_id"]
+        == "RULE-DECOY-ADMIN-001+RULE-REPEATED-ACTIVITY-001"
+    )
+    assert created_events[2]["severity"] == "critical"
+    assert created_events[2]["repeat_dimension"] == "resource"
+    assert created_events[2]["repeat_count"] == 3
+
+    # All 3 incidents visible with intact resource metadata and evidence linkage.
+    incidents = read_incidents()
+    assert len(incidents) == 3
+    assert all(i["resource_name"] == "Fake internal admin portal" for i in incidents)
+    assert all(i["evidence_id"].startswith("EVD-") for i in incidents)
+
+    # Hash chain valid through the 3rd event.
+    verification = verify_evidence_by_path(created_events[2]["id"])
+    assert verification["valid"] is True
+    assert verification["verified_through_event_id"] == created_events[2]["id"]
+
+    # Confirm zero sentinel passwords anywhere in DB or exported report.
+    exported = export_incident(incidents[0]["id"])
+    serialized_export = json.dumps(exported)
+    with database.get_connection() as connection:
+        serialized_db = json.dumps(
+            [dict(r) for r in connection.execute("SELECT * FROM security_events").fetchall()]
+        )
+    for pw in sentinel_passwords:
+        assert pw not in serialized_export
+        assert pw not in serialized_db

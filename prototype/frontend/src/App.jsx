@@ -49,6 +49,8 @@ export default function App() {
     }
   });
   const [isSyntheticData, setIsSyntheticData] = useState(false);
+  const [portalCapturedCount, setPortalCapturedCount] = useState(0);
+  const [dataRefreshKey, setDataRefreshKey] = useState(0);
   const [backendHealth, setBackendHealth] = useState({
     healthy: false,
     statusText: "Checking backend...",
@@ -69,11 +71,19 @@ export default function App() {
         setActivePage((prev) =>
           prev === "decoy-admin-portal" ? "deception" : prev
         );
+        setDataRefreshKey((k) => k + 1);
+        refreshHealth();
       }
     }
     window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
   }, []);
+
+  function handlePortalEventRecorded() {
+    setPortalCapturedCount((count) => count + 1);
+  }
 
   function handleOpenDecoyPortal() {
     try {
@@ -90,8 +100,16 @@ export default function App() {
     } catch {
       // Ignore history API restrictions.
     }
+    setDataRefreshKey((k) => k + 1);
     setActivePage("deception");
     refreshHealth();
+  }
+
+  function handleNavigate(pageId) {
+    setActivePage(pageId);
+    if (pageId === "events" || pageId === "incidents") {
+      setPortalCapturedCount(0);
+    }
   }
 
   function handleToggleCollapse() {
@@ -116,7 +134,8 @@ export default function App() {
       case "dashboard":
         return (
           <DashboardPage
-            onNavigate={setActivePage}
+            key={`dashboard-${dataRefreshKey}`}
+            onNavigate={handleNavigate}
             onSelectEventForDetail={handleOpenEventFromDashboard}
             onSyntheticStatusChange={setIsSyntheticData}
           />
@@ -124,20 +143,37 @@ export default function App() {
       case "events":
         return (
           <EventsPage
+            key={`events-${dataRefreshKey}`}
             onSyntheticStatusChange={setIsSyntheticData}
             initialSelectedEventId={selectedEventIdFromDashboard}
             onClearInitialSelection={() => setSelectedEventIdFromDashboard(null)}
           />
         );
       case "incidents":
-        return <IncidentsPage onSyntheticStatusChange={setIsSyntheticData} />;
+        return (
+          <IncidentsPage
+            key={`incidents-${dataRefreshKey}`}
+            onSyntheticStatusChange={setIsSyntheticData}
+          />
+        );
       case "journeys":
-        return <JourneysPage onSyntheticStatusChange={setIsSyntheticData} />;
+        return (
+          <JourneysPage
+            key={`journeys-${dataRefreshKey}`}
+            onSyntheticStatusChange={setIsSyntheticData}
+          />
+        );
       case "evidence":
-        return <EvidencePage onSyntheticStatusChange={setIsSyntheticData} />;
+        return (
+          <EvidencePage
+            key={`evidence-${dataRefreshKey}`}
+            onSyntheticStatusChange={setIsSyntheticData}
+          />
+        );
       case "deception":
         return (
           <DeceptionPage
+            key={`deception-${dataRefreshKey}`}
             onSyntheticStatusChange={setIsSyntheticData}
             onOpenDecoyPortal={handleOpenDecoyPortal}
           />
@@ -145,7 +181,8 @@ export default function App() {
       default:
         return (
           <DashboardPage
-            onNavigate={setActivePage}
+            key={`dashboard-${dataRefreshKey}`}
+            onNavigate={handleNavigate}
             onSelectEventForDetail={handleOpenEventFromDashboard}
             onSyntheticStatusChange={setIsSyntheticData}
           />
@@ -155,7 +192,10 @@ export default function App() {
 
   if (activePage === "decoy-admin-portal") {
     return (
-      <DecoyAdminPortalPage onReturnToConsole={handleReturnFromPortal} />
+      <DecoyAdminPortalPage
+        onReturnToConsole={handleReturnFromPortal}
+        onEventRecorded={handlePortalEventRecorded}
+      />
     );
   }
 
@@ -163,7 +203,7 @@ export default function App() {
     <div className="app-shell">
       <Sidebar
         activePage={activePage}
-        onSelectPage={setActivePage}
+        onSelectPage={handleNavigate}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         isCollapsed={isSidebarCollapsed}
@@ -176,10 +216,57 @@ export default function App() {
           backendHealth={backendHealth}
           isSyntheticData={isSyntheticData}
           onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
-          onRefreshHealth={refreshHealth}
+          onRefreshHealth={() => {
+            refreshHealth();
+            setDataRefreshKey((k) => k + 1);
+          }}
         />
 
-        <main className="page-content">{renderActivePage()}</main>
+        <main className="page-content">
+          {portalCapturedCount > 0 && (
+            <div
+              className="notice-box success"
+              role="status"
+              style={{
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+              }}
+            >
+              <div>
+                <strong>
+                  {portalCapturedCount} new decoy portal login attempt
+                  {portalCapturedCount === 1 ? "" : "s"} captured
+                </strong>{" "}
+                — persisted to SQLite and evaluated by the detection engine.
+              </div>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={() => handleNavigate("events")}
+                >
+                  View Events
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-emerald"
+                  onClick={() => handleNavigate("incidents")}
+                >
+                  View Incidents
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => setPortalCapturedCount(0)}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
+          {renderActivePage()}
+        </main>
       </div>
     </div>
   );

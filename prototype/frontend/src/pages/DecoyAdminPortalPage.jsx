@@ -27,7 +27,10 @@ function sanitizeActorLabel(rawUsername) {
  * are discarded immediately in the browser and are never transmitted, logged,
  * or stored anywhere.
  */
-export default function DecoyAdminPortalPage({ onReturnToConsole }) {
+export default function DecoyAdminPortalPage({
+  onReturnToConsole,
+  onEventRecorded = null,
+}) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -45,12 +48,15 @@ export default function DecoyAdminPortalPage({ onReturnToConsole }) {
 
     try {
       // Only send allowlisted synthetic metadata matching EventCreate schema.
-      await recordSecurityEvent({
+      const result = await recordSecurityEvent({
         event_type: "decoy_admin_login_attempt",
         resource_type: "decoy_admin",
         resource_id: "decoy-admin-portal-001",
         actor_label: actorLabel,
       });
+      if (result.ok && onEventRecorded) {
+        onEventRecorded(result.data);
+      }
     } finally {
       // Always display a neutral failure message; never expose detection rules or alert status.
       setAuthNotice(
